@@ -156,16 +156,16 @@ namespace RealAntennas
 
             _enabled = Condition != AntennaCondition.Disabled;
 
-            actualMaxTechLevel = maxTechLevel;    // maxTechLevel value can come from applied PartUpgrades
-            int maxLvlFromParams = HighLogic.CurrentGame.Parameters.CustomParams<RAParameters>().MaxTechLevel;
+            int maxDefinedTL = TechLevelInfo.MaxTL;
+            actualMaxTechLevel = maxTechLevel = Math.Min(maxTechLevel, maxDefinedTL);    // maxTechLevel value can come from applied PartUpgrades
             if (HighLogic.CurrentGame.Mode != Game.Modes.CAREER)
             {
-                maxTechLevel = actualMaxTechLevel = maxPurchasableTechLevel = maxLvlFromParams;
+                maxTechLevel = actualMaxTechLevel = maxPurchasableTechLevel = maxDefinedTL;
             }
             else if (RATools.RP1Found)
             {
                 // With RP-1 present, always allow selecting all TLs but validate the user choice on vessel getting built
-                maxTechLevel = maxLvlFromParams;
+                maxTechLevel = maxDefinedTL;
                 // In addition, default to the best purchasable TL.
                 maxPurchasableTechLevel = GetBestPurchasableTL();
             }
@@ -175,6 +175,7 @@ namespace RealAntennas
             }
             UpdateMaxTechLevelInUI();
             if (TechLevel < 0) TechLevel = maxPurchasableTechLevel;
+            TechLevel = Math.Min(TechLevel, maxDefinedTL);
 
             RAAntenna.Name = part.partInfo.title;
             if (!RAAntenna.CanTarget)
@@ -240,8 +241,8 @@ namespace RealAntennas
             double idleDraw = RAAntenna.IdlePowerDraw * 1000;
             sIdlePowerConsumed = $"{idleDraw:F2} Watts";
             sActivePowerConsumed = $"{idleDraw + (PowerDrawLinear / 1000):F2} Watts";
-            var modulator = (RAAntenna as RealAntennaDigital).modulator;
-            modulator.ModulationBits = modulator.ModulationBitsFromTechLevel(RAAntenna.TechLevelInfo.Level);
+            int ModulationBits = (RAAntenna as RealAntennaDigital).modulator.ModulationBitsFromTechLevel(TechLevel);
+            (RAAntenna as RealAntennaDigital).modulator.ModulationBits = ModulationBits;
 
             RecalculatePlannerECConsumption();
             if (plannerGUI is PlannerGUI)

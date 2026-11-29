@@ -21,7 +21,7 @@ namespace RealAntennas
         public static readonly System.Diagnostics.FileVersionInfo info = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
         public static readonly Dictionary<string, Network.RACommNetHome> GroundStations = new Dictionary<string, Network.RACommNetHome>();
         public static int GroundStationTechLevel = 0;
-        public static int MaxTL => Mathf.Min(TechLevelInfo.MaxTL, HighLogic.CurrentGame.Parameters.CustomParams<RAParameters>().MaxTechLevel);
+        public static int MaxTL => TechLevelInfo.MaxTL;
         public static int minRelayTL = 0;
 
         public static IEnumerable<Network.RACommNetHome> EnabledStations => GroundStations.Values.Where(x => x.enabled);

@@ -25,7 +25,12 @@ namespace RealAntennas
         public static bool initialized = false;
 
         public static readonly Dictionary<int, TechLevelInfo> All = new Dictionary<int, TechLevelInfo>();
-        public static int MaxTL { get; set; }  = -1;
+        private static int maxTL = -1;
+        public static int MaxTL
+        {
+            get { EnsureInitialized(); return maxTL; }
+            set => maxTL = value;
+        }
         protected static readonly string ModTag = "[RealAntennas.TechLevelInfo] ";
 
         public TechLevelInfo() { }
@@ -34,12 +39,13 @@ namespace RealAntennas
         {
             string res = $"{ModTag} Init()";
             All.Clear();
+            maxTL = -1;
             foreach (ConfigNode node in config.GetNodes("TechLevelInfo"))
             {
                 TechLevelInfo obj = ConfigNode.CreateObjectFromConfig<TechLevelInfo>(node);
                 res += $"\n{ModTag} Adding TL {obj}";
                 All.Add(obj.Level, obj);
-                MaxTL = Math.Max(MaxTL, obj.Level);
+                maxTL = Math.Max(maxTL, obj.Level);
             }
             Debug.Log(res);
             initialized = true;

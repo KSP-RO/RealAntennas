@@ -58,7 +58,7 @@ namespace RealAntennas
                 if (ParentSnapshot is ProtoPartModuleSnapshot snap)
                 {
                     snap.moduleValues.RemoveNode(Targeting.AntennaTarget.nodeName);
-                    _target.Save(snap.moduleValues);
+                    _target?.Save(snap.moduleValues);
                 }
             }
         }

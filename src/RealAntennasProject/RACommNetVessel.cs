@@ -14,6 +14,9 @@ namespace RealAntennas
         public readonly List<RealAntenna> antennaList = new List<RealAntenna>();
         public readonly List<RealAntenna> inactiveAntennas = new List<RealAntenna>();
         readonly List<CommNet.ModuleProbeControlPoint> probeControlPoints = new List<CommNet.ModuleProbeControlPoint>();
+        readonly List<ModuleDeployableAntenna> deployModules = new List<ModuleDeployableAntenna>();
+        EventData<float, float>.OnEvent onDeployMovingHandler;
+        EventData<float>.OnEvent onDeployStopHandler;
         private PartResourceDefinition electricChargeDef;
 
         [KSPField(isPersistant = true)] public bool powered = true;
@@ -77,15 +80,6 @@ namespace RealAntennas
                 GameEvents.CommNet.OnNetworkInitialized.Add(OnNetworkInitialized);
                 if (HighLogic.LoadedScene == GameScenes.TRACKSTATION)
                     GameEvents.onPlanetariumTargetChanged.Add(OnMapFocusChange);
-                foreach (Part p in vessel.parts)
-                {
-                    List<PartModule> modules = p.FindModulesImplementingReadOnly<ModuleDeployablePart>();
-                    foreach (ModuleDeployablePart mdp in modules)
-                    {
-                        mdp.OnMoving.Add(OnMoving);
-                        mdp.OnStop.Add(OnStop);
-                    }
-                }
 
                 overridePostUpdate = true;
                 electricChargeDef = PartResourceLibrary.Instance.GetDefinition("ElectricCharge");
@@ -106,6 +100,7 @@ namespace RealAntennas
                     {
                         DiscoverAntennas();
                     }
+                    SubscribeToDeployEvents();
                     DiscoverProbeControlPoints();
                     Profiler.EndSample();
                 }
@@ -113,11 +108,17 @@ namespace RealAntennas
             }
         }
 
-        private void OnMoving(float f1, float f2) => DiscoverAntennas();
-        private void OnStop(float f1) => DiscoverAntennas();
+        public override void OnLoadVessel()
+        {
+            base.OnLoadVessel();
+            // Parts and their modules are recreated on load but the part count is usually unchanged.
+            // Force Update to rediscover antennas and resubscribe to deploy events.
+            partCountCache = -1;
+        }
 
         protected override void OnDestroy()
         {
+            UnsubscribeFromDeployEvents();
             GameEvents.CommNet.OnNetworkInitialized.Remove(OnNetworkInitialized);
             GameEvents.onPlanetariumTargetChanged.Remove(OnMapFocusChange);
             ReleaseUnloadedAntennaTargets();
@@ -139,6 +140,45 @@ namespace RealAntennas
                 hasScienceAntenna = raComm.RAAntennaList.Count > 0;
                 DetermineControl();
             }
+        }
+
+        private void OnDeployMoving(float from, float to) => DiscoverAntennas();
+        private void OnDeployStop(float at) => DiscoverAntennas();
+
+        // Deploy events fire once when the animation starts and once when it stops.
+        // Called whenever the part count changes so that docked, decoupled and newly loaded parts are tracked.
+        private void SubscribeToDeployEvents()
+        {
+            UnsubscribeFromDeployEvents();
+            if (onDeployMovingHandler == null)
+            {
+                onDeployMovingHandler = OnDeployMoving;
+                onDeployStopHandler = OnDeployStop;
+            }
+
+            foreach (Part p in vessel.parts)
+            {
+                List<PartModule> modules = p.FindModulesImplementingReadOnly<ModuleDeployableAntenna>();
+                foreach (ModuleDeployableAntenna mda in modules)
+                {
+                    mda.OnMoving.Add(onDeployMovingHandler);
+                    mda.OnStop.Add(onDeployStopHandler);
+                    deployModules.Add(mda);
+                }
+            }
+        }
+
+        private void UnsubscribeFromDeployEvents()
+        {
+            foreach (ModuleDeployableAntenna mda in deployModules)
+            {
+                if (mda != null)
+                {
+                    mda.OnMoving.Remove(onDeployMovingHandler);
+                    mda.OnStop.Remove(onDeployStopHandler);
+                }
+            }
+            deployModules.Clear();
         }
 
         private void DiscoverProbeControlPoints()

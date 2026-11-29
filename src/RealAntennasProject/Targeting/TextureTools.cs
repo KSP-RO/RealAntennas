@@ -25,6 +25,24 @@ namespace RealAntennas.Targeting
         };
         public static readonly Dictionary<VesselType, Texture2D> filterTextures = new Dictionary<VesselType, Texture2D>(16);
         public static readonly Dictionary<VesselType, bool> filterStates = new Dictionary<VesselType, bool>(16);
+        private static readonly Dictionary<string, Texture2D> textureCache = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// Cached wrapper around GameDatabase.GetTexture. Missing textures are cached as null
+        /// so that repeated lookups from OnGUI don't rescan the database every frame.
+        /// </summary>
+        public static Texture2D GetTexture(string url)
+        {
+            if (string.IsNullOrEmpty(url))
+                return null;
+            if (!textureCache.TryGetValue(url, out Texture2D tex))
+            {
+                tex = GameDatabase.Instance.GetTexture(url, false);
+                textureCache[url] = tex;
+            }
+            return tex;
+        }
+
         public static void Initialize()
         {
             var sprites = Resources.FindObjectsOfTypeAll<Sprite>();
@@ -71,6 +89,7 @@ namespace RealAntennas.Targeting
             var texture = sprite.texture;
             if (sprite.rect.width != sprite.texture.width)
             {
+                Texture2D readableCopy = null;
                 if (!texture.isReadable)
                 {
                     // Create a temporary RenderTexture of the same size as the texture
@@ -88,7 +107,7 @@ namespace RealAntennas.Targeting
                     // Set the current RenderTexture to the temporary one we created
                     RenderTexture.active = tmp;
                     // Create a new readable Texture2D to copy the pixels to it
-                    var readableCopy = new Texture2D(texture.width, texture.height);
+                    readableCopy = new Texture2D(texture.width, texture.height);
                     // Copy the pixels from the RenderTexture to the new Texture
                     readableCopy.ReadPixels(new Rect(0, 0, tmp.width, tmp.height), 0, 0);
                     readableCopy.Apply();
@@ -106,6 +125,8 @@ namespace RealAntennas.Targeting
                 int height = Mathf.FloorToInt(sourceRect.height);
 
                 Color[] pix = texture.GetPixels(x, y, width, height);
+                if (readableCopy != null)
+                    Object.Destroy(readableCopy);
                 var destTex = new Texture2D(width, height);
                 destTex.SetPixels(pix);
                 destTex.Apply();

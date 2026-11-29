@@ -57,7 +57,7 @@ namespace RealAntennas.Targeting
             if (showTargetModeInfo)
             {
                 GUILayout.Label(targetMode.hint, GUILayout.ExpandWidth(true));
-                if (GameDatabase.Instance.GetTexture(targetMode.texture, false) is Texture2D tex)
+                if (TextureTools.GetTexture(targetMode.texture) is Texture2D tex)
                     GUILayout.Box(tex, GUILayout.Height(200), GUILayout.Width(200));
             }
             GUILayout.EndVertical();
@@ -217,10 +217,10 @@ namespace RealAntennas.Targeting
             return mode switch
             {
                 SortMode.Alphabetical => null,
-                SortMode.Distance => GameDatabase.Instance.GetTexture("RealAntennas/Textures/Ruler", false),
+                SortMode.Distance => TextureTools.GetTexture("RealAntennas/Textures/Ruler"),
                 SortMode.ParentBody => null,
-                SortMode.VesselType => GameDatabase.Instance.GetTexture("RealAntennas/Textures/Ship", false),
-                SortMode.RFBand => GameDatabase.Instance.GetTexture("RealAntennas/Textures/Band", false),
+                SortMode.VesselType => TextureTools.GetTexture("RealAntennas/Textures/Ship"),
+                SortMode.RFBand => TextureTools.GetTexture("RealAntennas/Textures/Band"),
                 _ => null
             };
         }

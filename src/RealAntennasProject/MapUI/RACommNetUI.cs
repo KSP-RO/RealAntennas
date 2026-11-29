@@ -369,10 +369,10 @@ namespace RealAntennas.MapUI
                     switch (CommNetUI.Mode)
                     {
                         case DisplayMode.FirstHop:
-                            if (commPath.FirstOrDefault() is CommLink cl)
+                            if (commPath.FirstOrDefault() is CommLink cl && cl.start.TryGetValue(cl.end, out var firstLink))
                             {
                                 commLinkList.Clear();
-                                commLinkList.Add(cl.start == commNode ? cl.start[cl.end] : cl.end[cl.start]);
+                                commLinkList.Add(firstLink);
                                 GatherLinkLines(commLinkList);
                             }
                             GatherAntennaCones(commNode);

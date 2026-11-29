@@ -5,7 +5,7 @@ namespace RealAntennas.MapUI
 {
     class SignalToolTipController : TooltipController_SignalStrength
     {
-        private List<KeyValuePair<CommLink, Tooltip_SignalStrengthItem>> items = new List<KeyValuePair<CommLink, Tooltip_SignalStrengthItem>>();
+        private readonly List<Tooltip_SignalStrengthItem> items = new List<Tooltip_SignalStrengthItem>();
 
         public void Copy(TooltipController_SignalStrength tt)
         {
@@ -28,30 +28,34 @@ namespace RealAntennas.MapUI
             if (FlightGlobals.ActiveVessel.Connection?.Comm is RACommNode comm &&
                 FlightGlobals.ActiveVessel.Connection?.ControlPath is CommPath path)
             {
-                if (items.Count != path.Count)
+                int count = path.Count;
+                while (items.Count > count)
                 {
-                    ClearList();
-                    foreach (CommLink link in path)
-                    {
-                        Tooltip_SignalStrengthItem x = Instantiate(itemPrefab);
-                        x.transform.SetParent(tooltip.listParent, false);
-                        items.Add(new KeyValuePair<CommLink, Tooltip_SignalStrengthItem>(link, x));
-                    }
+                    int last = items.Count - 1;
+                    if (items[last] != null)
+                        Destroy(items[last].gameObject);
+                    items.RemoveAt(last);
+                }
+                while (items.Count < count)
+                {
+                    Tooltip_SignalStrengthItem x = Instantiate(itemPrefab);
+                    x.transform.SetParent(tooltip.listParent, false);
+                    items.Add(x);
                 }
 
-                foreach (KeyValuePair<CommLink, Tooltip_SignalStrengthItem> item in items)
+                // Path hops are copies oriented from the vessel outward: start sends, Fwd* is toward end.
+                for (int i = 0; i < count; i++)
                 {
-                    RACommLink link = item.Key.start[item.Key.end] as RACommLink;
-                    double linkRate = link.start.Equals(item.Key.start) ? link.FwdDataRate : link.RevDataRate;
-                    RACommNode curNode = (link.start.Equals(item.Key.start) ? link.start : link.end) as RACommNode;
-                    RACommNode oppNode = (link.start.Equals(item.Key.start) ? link.end : link.start) as RACommNode;
-                    Tooltip_SignalStrengthItem x = item.Value;
-                    x.Setup(item.Key.signal, $"{oppNode.displayName}: {RATools.PrettyPrintDataRate(linkRate)}");
-                    x.transform.SetAsLastSibling();
+                    CommLink hop = path[i];
+                    string text = hop is RACommLink raHop
+                        ? $"{hop.end.displayName}: {RATools.PrettyPrintDataRate(raHop.FwdDataRate)}"
+                        : hop.end.displayName;
+                    items[i].Setup(hop.signal, text);
+                    items[i].transform.SetAsLastSibling();
                 }
-                if (path.Count > 0 && path.First is CommLink link1)
+                if (count > 0 && path.First is CommLink link1)
                 {
-                    if (link1.start[link1.end] is RACommLink raLink)
+                    if (link1 is RACommLink raLink)
                     {
                         double rate = (comm.Net as RACommNetwork).MaxDataRateToHome(comm);
                         double txMetric = raLink.start.Equals(comm) ? raLink.FwdMetric : raLink.RevMetric;
@@ -64,10 +68,10 @@ namespace RealAntennas.MapUI
 
         protected override void ClearList()
         {
-            foreach (KeyValuePair<CommLink, Tooltip_SignalStrengthItem> item in items)
+            foreach (Tooltip_SignalStrengthItem item in items)
             {
-                if (item.Value != null)
-                    Destroy(item.Value.gameObject);
+                if (item != null)
+                    Destroy(item.gameObject);
             }
             items.Clear();
         }

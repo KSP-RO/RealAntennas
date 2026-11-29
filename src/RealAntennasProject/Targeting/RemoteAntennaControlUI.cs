@@ -32,32 +32,35 @@ namespace RealAntennas.Targeting
             foreach (var vType in TextureTools.vesselTypes)
             {
                 if (TextureTools.filterTextures.TryGetValue(vType, out Texture2D tex))
-                    TextureTools.filterStates[vType] = GUILayout.Toggle(TextureTools.filterStates[vType], tex, HighLogic.Skin.button, GUILayout.Height(iconSize.y), GUILayout.Width(iconSize.x));
+                    TextureTools.filterStates[vType] = GUILayout.Toggle(TextureTools.IsShown(vType), tex, HighLogic.Skin.button, GUILayout.Height(iconSize.y), GUILayout.Width(iconSize.x));
             }
             GUILayout.EndHorizontal();
             if (GUILayout.Button($"Sort Mode: {sourceSortMode}"))
             {
                 sourceSortMode = (SortMode)(((int)(sourceSortMode + 1)) % System.Enum.GetNames(typeof(SortMode)).Length);
+                sourceVessels.RemoveAll(v => v == null);
                 SortList(sourceVessels, sourceSortMode);
             }
             scrollSourcePos = GUILayout.BeginScrollView(scrollSourcePos, GUILayout.ExpandWidth(true));
-            foreach (var ra in from Vessel v in sourceVessels
-                               from RealAntenna ra in (v.Connection?.Comm as RACommNode)?.RAAntennaList
-                               where TextureTools.filterStates[v.vesselType]
-                               select ra)
+            foreach (Vessel v in sourceVessels)
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{ra.ParentNode?.displayName}: {ra.ToStringShort()}", GUILayout.ExpandWidth(true));
-                if (ra.CanTarget && GUILayout.Button("Target", GUILayout.ExpandWidth(false)))
+                if (v == null || !TextureTools.IsShown(v.vesselType) || !(v.Connection?.Comm is RACommNode node))
+                    continue;
+                foreach (RealAntenna ra in node.RAAntennaList)
                 {
-                    Targeting.AntennaTargetManager.AcquireGUI(ra);
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"{ra.ParentNode?.displayName}: {ra.ToStringShort()}", GUILayout.ExpandWidth(true));
+                    if (ra.CanTarget && GUILayout.Button("Target", GUILayout.ExpandWidth(false)))
+                    {
+                        Targeting.AntennaTargetManager.AcquireGUI(ra);
+                    }
+                    if (GUILayout.Button("Debug", GUILayout.ExpandWidth(false)))
+                    {
+                        var dbg = new GameObject($"Antenna Debugger: {ra.Name}").AddComponent<Network.ConnectionDebugger>();
+                        dbg.antenna = ra;
+                    }
+                    GUILayout.EndHorizontal();
                 }
-                if (GUILayout.Button("Debug", GUILayout.ExpandWidth(false)))
-                {
-                    var dbg = new GameObject($"Antenna Debugger: {ra.Name}").AddComponent<Network.ConnectionDebugger>();
-                    dbg.antenna = ra;
-                }
-                GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView();
 

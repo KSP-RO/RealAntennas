@@ -60,6 +60,11 @@ namespace RealAntennas.Targeting
                     filterStates[t] = true;
         }
 
+        /// <summary>
+        /// Whether vessels of this type pass the filter. Types without a filter entry are shown.
+        /// </summary>
+        public static bool IsShown(VesselType vesselType) => !filterStates.TryGetValue(vesselType, out bool show) || show;
+
         public static void Save(ConfigNode node)
         {
             ConfigNode n = new ConfigNode("FilterSettings");

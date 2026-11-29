@@ -72,7 +72,7 @@ namespace RealAntennas.Targeting
                 foreach (var vType in TextureTools.vesselTypes)
                 {
                     if (TextureTools.filterTextures.TryGetValue(vType, out Texture2D tex))
-                        TextureTools.filterStates[vType] = GUILayout.Toggle(TextureTools.filterStates[vType], tex, HighLogic.Skin.button, GUILayout.Height(iconSize.y), GUILayout.Width(iconSize.x));
+                        TextureTools.filterStates[vType] = GUILayout.Toggle(TextureTools.IsShown(vType), tex, HighLogic.Skin.button, GUILayout.Height(iconSize.y), GUILayout.Width(iconSize.x));
                 }
                 GUILayout.EndHorizontal();
 

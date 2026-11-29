@@ -335,9 +335,7 @@ namespace RealAntennas
             Condition = AntennaCondition.PermanentShutdown;
             SetFieldVisibility();
             SetupIdlePower();
-            GameEvents.onVesselWasModified.Fire(vessel);    // Need to notify RACommNetVessel about disabling antennas
-            if (vessel.connection is RACommNetVessel RACNV)
-                RACNV.DiscoverAntennas();
+            GameEvents.onVesselWasModified.Fire(vessel);    // RACommNetVessel rediscovers antennas on this event
         }
 
         private void ApplyGameSettings()

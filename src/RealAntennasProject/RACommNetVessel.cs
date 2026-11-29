@@ -78,6 +78,7 @@ namespace RealAntennas
                 if (CommNet.CommNetNetwork.Initialized)
                     OnNetworkInitialized();
                 GameEvents.CommNet.OnNetworkInitialized.Add(OnNetworkInitialized);
+                GameEvents.onVesselWasModified.Add(OnVesselWasModified);
                 if (HighLogic.LoadedScene == GameScenes.TRACKSTATION)
                     GameEvents.onPlanetariumTargetChanged.Add(OnMapFocusChange);
 
@@ -90,20 +91,8 @@ namespace RealAntennas
         {
             if (vessel.loaded)
             {
-                int count = vessel.Parts.Count;
-                if (count != partCountCache)
-                {
-                    partCountCache = count;
-                    Profiler.BeginSample("RA DiscoverPartModules");
-                    FindCommandSources();
-                    if (Comm is RACommNode)
-                    {
-                        DiscoverAntennas();
-                    }
-                    SubscribeToDeployEvents();
-                    DiscoverProbeControlPoints();
-                    Profiler.EndSample();
-                }
+                if (vessel.Parts.Count != partCountCache)
+                    DiscoverPartModules();
                 UpdateControlState();
             }
         }
@@ -120,6 +109,7 @@ namespace RealAntennas
         {
             UnsubscribeFromDeployEvents();
             GameEvents.CommNet.OnNetworkInitialized.Remove(OnNetworkInitialized);
+            GameEvents.onVesselWasModified.Remove(OnVesselWasModified);
             GameEvents.onPlanetariumTargetChanged.Remove(OnMapFocusChange);
             ReleaseUnloadedAntennaTargets();
             base.OnDestroy();
@@ -179,6 +169,29 @@ namespace RealAntennas
                 }
             }
             deployModules.Clear();
+        }
+
+        // Fired right after decoupling, undocking and docking, with the parts already moved between vessels.
+        // Waiting for Update is too late: the network rebuild for the new vessel runs first and
+        // would see the moved antennas on both vessels.
+        private void OnVesselWasModified(Vessel v)
+        {
+            if (v == vessel && vessel.loaded)
+                DiscoverPartModules();
+        }
+
+        private void DiscoverPartModules()
+        {
+            partCountCache = vessel.Parts.Count;
+            Profiler.BeginSample("RA DiscoverPartModules");
+            FindCommandSources();
+            if (Comm is RACommNode)
+            {
+                DiscoverAntennas();
+            }
+            SubscribeToDeployEvents();
+            DiscoverProbeControlPoints();
+            Profiler.EndSample();
         }
 
         private void DiscoverProbeControlPoints()

@@ -240,8 +240,8 @@ namespace RealAntennas
             double idleDraw = RAAntenna.IdlePowerDraw * 1000;
             sIdlePowerConsumed = $"{idleDraw:F2} Watts";
             sActivePowerConsumed = $"{idleDraw + (PowerDrawLinear / 1000):F2} Watts";
-            int ModulationBits = (RAAntenna as RealAntennaDigital).modulator.ModulationBitsFromTechLevel(TechLevel);
-            (RAAntenna as RealAntennaDigital).modulator.ModulationBits = ModulationBits;
+            var modulator = (RAAntenna as RealAntennaDigital).modulator;
+            modulator.ModulationBits = modulator.ModulationBitsFromTechLevel(RAAntenna.TechLevelInfo.Level);
 
             RecalculatePlannerECConsumption();
             if (plannerGUI is PlannerGUI)

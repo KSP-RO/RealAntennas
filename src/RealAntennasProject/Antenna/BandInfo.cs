@@ -18,8 +18,6 @@ namespace RealAntennas.Antenna
         private const string ModTag = "[RealAntennas.BandInfo]";
         public static BandInfo Get(string band)
         {
-            if (!initialized && GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams") is ConfigNode node)
-                Init(node);
             if (!All.ContainsKey(band))
             {
                 Debug.LogError($"{ModTag} Band \"{band}\" not defined, defaulting to {All.Keys.FirstOrDefault()}");

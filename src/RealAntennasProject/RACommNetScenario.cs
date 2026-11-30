@@ -13,7 +13,6 @@ namespace RealAntennas
     {
         private const string ModTag = "[RealAntennasCommNetScenario]";
         private const float DisabledNotifyInterval = 10;
-        private static bool staticInit = false;
         public static bool debugWalkLogging = true;
         public static float debugWalkInterval = 60;
         public Metrics metrics = new Metrics();
@@ -128,6 +127,27 @@ namespace RealAntennas
             BuildHomes();
         }
 
+        /// <summary>
+        /// Called by ModuleManager after patching, before parts are compiled.
+        /// Loads all static config data once per database load.
+        /// </summary>
+        public static void ModuleManagerPostLoad()
+        {
+            if (GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams") is ConfigNode RAParamNode)
+            {
+                Antenna.BandInfo.Init(RAParamNode);
+                Antenna.Encoder.Init(RAParamNode);
+                TechLevelInfo.Init(RAParamNode);
+                Targeting.TargetModeInfo.Init(RAParamNode);
+                HomeNodeTypes.Init(RAParamNode);
+                RAParamNode.TryGetValue("minRelayTL", ref minRelayTL);
+            }
+            else
+            {
+                Debug.LogError($"{ModTag} RealAntennasCommNetParams config node not found");
+            }
+        }
+
         private void DestroyNetwork()
         {
             if (FindObjectOfType<CommNetNetwork>() is CommNetNetwork cn) DestroyImmediate(cn);
@@ -158,17 +178,6 @@ namespace RealAntennas
 
         private void Initialize()
         {
-            if (!staticInit && GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams") is ConfigNode RAParamNode)
-            {
-                Antenna.BandInfo.Init(RAParamNode);
-                Antenna.Encoder.Init(RAParamNode);
-                TechLevelInfo.Init(RAParamNode);
-                Targeting.TargetModeInfo.Init(RAParamNode);
-                HomeNodeTypes.Init(RAParamNode);
-                RAParamNode.TryGetValue("minRelayTL", ref minRelayTL);
-                staticInit = true;
-            }
-
             float fTSLvl = ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.TrackingStation);
             GroundStationTechLevel = Mathf.RoundToInt(MaxTL * (HighLogic.CurrentGame.Mode == Game.Modes.CAREER ? fTSLvl : 1));
         }

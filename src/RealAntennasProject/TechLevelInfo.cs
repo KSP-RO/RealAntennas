@@ -25,12 +25,7 @@ namespace RealAntennas
         public static bool initialized = false;
 
         public static readonly Dictionary<int, TechLevelInfo> All = new Dictionary<int, TechLevelInfo>();
-        private static int maxTL = -1;
-        public static int MaxTL
-        {
-            get { EnsureInitialized(); return maxTL; }
-            set => maxTL = value;
-        }
+        public static int MaxTL { get; set; } = -1;
         protected static readonly string ModTag = "[RealAntennas.TechLevelInfo] ";
 
         public TechLevelInfo() { }
@@ -39,13 +34,13 @@ namespace RealAntennas
         {
             string res = $"{ModTag} Init()";
             All.Clear();
-            maxTL = -1;
+            MaxTL = -1;
             foreach (ConfigNode node in config.GetNodes("TechLevelInfo"))
             {
                 TechLevelInfo obj = ConfigNode.CreateObjectFromConfig<TechLevelInfo>(node);
                 res += $"\n{ModTag} Adding TL {obj}";
                 All.Add(obj.Level, obj);
-                maxTL = Math.Max(maxTL, obj.Level);
+                MaxTL = Math.Max(MaxTL, obj.Level);
             }
             Debug.Log(res);
             initialized = true;
@@ -55,7 +50,6 @@ namespace RealAntennas
 
         public static TechLevelInfo GetTechLevel(int i)
         {
-            EnsureInitialized();
             i = Mathf.Clamp(i, 0, MaxTL);
             if (All.TryGetValue(i, out TechLevelInfo info))
             {
@@ -66,15 +60,8 @@ namespace RealAntennas
 
         public static TechLevelInfo GetTechLevel(string name)
         {
-            EnsureInitialized();
             // Note: consider a separate dictionary if the lookups start getting called from hot paths
             return All.Values.FirstOrDefault(inf => inf.name == name);
-        }
-
-        private static void EnsureInitialized()
-        {
-            if (!initialized)
-                Init(GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams"));
         }
     }
 }

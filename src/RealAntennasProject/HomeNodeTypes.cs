@@ -10,13 +10,10 @@ namespace RealAntennas
         public static readonly Dictionary<string, List<string>> NameDict = new Dictionary<string, List<string>>();
         public static readonly Dictionary<string, List<RACommNetHome>> HomeDict = new Dictionary<string, List<RACommNetHome>>();
 
-        public static bool loadOnceStateInitialized = false;
         public static bool initialized = false;
 
         internal static void Init(ConfigNode config)
         {
-            if (loadOnceStateInitialized) return;
-
             NameDict.Clear();
             HomeDict.Clear();
             foreach (ConfigNode node in config.GetNodes("HomeNodeTypes"))
@@ -28,19 +25,10 @@ namespace RealAntennas
                                               .ToList();
                 }
             }
-            loadOnceStateInitialized = true;
         }
 
         internal static void RebuildHomesDict(Dictionary<string, RACommNetHome> groundStations)
         {
-            if (!loadOnceStateInitialized)
-            {
-                // Homes can get created before RACommNetScenario static state is initialized
-                var node = GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams");
-                if (node == null) return;
-                Init(node);
-            }
-
             initialized = false;
             HomeDict.Clear();
             foreach (var kvp in NameDict)

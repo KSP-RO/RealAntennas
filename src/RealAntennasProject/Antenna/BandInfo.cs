@@ -12,14 +12,11 @@ namespace RealAntennas.Antenna
         [Persistent] public float Frequency;
         [Persistent] public float ChannelWidth;
 
-        public static bool initialized = false;
         public static Dictionary<string, BandInfo> All = new Dictionary<string, BandInfo>();
         public static string DefaultBand = "L";
         private const string ModTag = "[RealAntennas.BandInfo]";
         public static BandInfo Get(string band)
         {
-            if (!initialized && GameDatabase.Instance.GetConfigNode("RealAntennas/RealAntennasCommNetParams/RealAntennasCommNetParams") is ConfigNode node)
-                Init(node);
             if (!All.ContainsKey(band))
             {
                 Debug.LogError($"{ModTag} Band \"{band}\" not defined, defaulting to {All.Keys.FirstOrDefault()}");
@@ -38,7 +35,6 @@ namespace RealAntennas.Antenna
                 All.Add(obj.name, obj);
             }
             Debug.Log(res);
-            initialized = true;
         }
       
         public BandInfo() { }

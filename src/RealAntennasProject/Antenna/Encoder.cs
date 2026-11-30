@@ -13,7 +13,6 @@ namespace RealAntennas.Antenna
         [Persistent] public int TechLevel;
         [Persistent] public float CodingRate;
         [Persistent] public float RequiredEbN0;
-        public static bool initialized = false;
 
         public static Dictionary<string, Encoder> All = new Dictionary<string, Encoder>();
         private const string ModTag = "[RealAntennas.Encoder]";
@@ -60,7 +59,6 @@ namespace RealAntennas.Antenna
                 All.Add(obj.name, obj);
             }
             Debug.Log(res);
-            initialized = true;
         }
     }
 }

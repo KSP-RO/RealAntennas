@@ -22,8 +22,6 @@ namespace RealAntennas
         [Persistent] public float CostPerWatt;
         [Persistent] public float ReceiverNoiseTemperature;
 
-        public static bool initialized = false;
-
         public static readonly Dictionary<int, TechLevelInfo> All = new Dictionary<int, TechLevelInfo>();
         public static int MaxTL { get; set; } = -1;
         protected static readonly string ModTag = "[RealAntennas.TechLevelInfo] ";
@@ -43,7 +41,6 @@ namespace RealAntennas
                 MaxTL = Math.Max(MaxTL, obj.Level);
             }
             Debug.Log(res);
-            initialized = true;
         }
 
         public override string ToString() => $"{name} L:{Level} MaxP:{MaxPower:N0}dBm MaxRate:{RATools.PrettyPrintDataRate(MaxDataRate)} Eff:{PowerEfficiency:F4}";

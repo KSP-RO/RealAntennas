@@ -12,7 +12,6 @@ namespace RealAntennas.Antenna
         [Persistent] public float Frequency;
         [Persistent] public float ChannelWidth;
 
-        public static bool initialized = false;
         public static Dictionary<string, BandInfo> All = new Dictionary<string, BandInfo>();
         public static string DefaultBand = "L";
         private const string ModTag = "[RealAntennas.BandInfo]";
@@ -36,7 +35,6 @@ namespace RealAntennas.Antenna
                 All.Add(obj.name, obj);
             }
             Debug.Log(res);
-            initialized = true;
         }
       
         public BandInfo() { }

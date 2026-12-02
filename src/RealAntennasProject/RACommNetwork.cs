@@ -23,6 +23,12 @@ namespace RealAntennas
         public RealAntenna DebugAntenna => connectionDebugger?.antenna;
         public Network.ConnectionDebugger connectionDebugger = null;
         public readonly EventVoid NetworkUpdateComplete = new EventVoid("Network Rebuild Complete");
+
+        // Fired during each network rebuild, after RealAntennas has made its own links and before the
+        // home tree is built. Subscribers add their own links by calling MakeLink on the given network.
+        // Static so that subscriptions survive the network being recreated. See docs/LinkInjection.md.
+        public static readonly EventData<RACommNetwork> InjectLinks = new EventData<RACommNetwork>("RealAntennas.InjectLinks");
+
         public double LastUpdateUT { get; private set; } = 0;
 
         // True when a node was added or removed since the precompute data was last initialized.
@@ -131,14 +137,20 @@ namespace RealAntennas
         {
             CommPath path = new CommPath();
             if ((start == null) || !FindHome(start, path)) return 0;
-            double data_rate = double.MaxValue;
-            foreach (CommLink l in path)
+            return MaxDataRate(path);
+        }
+
+        // Lowest data rate along a path from FindHome or FindClosestWhere.
+        // Path hops point away from the start node, so the forward rate is the rate along the path.
+        internal static double MaxDataRate(CommPath path)
+        {
+            double dataRate = double.MaxValue;
+            foreach (CommLink hop in path)
             {
-                RACommLink link = l.start[l.end] as RACommLink;
-                double linkRate = link.start.Equals(l.start) ? link.FwdDataRate : link.RevDataRate;
-                data_rate = Math.Min(data_rate, linkRate);
+                if (hop is RACommLink raHop)
+                    dataRate = Math.Min(dataRate, raHop.FwdDataRate);
             }
-            return data_rate;
+            return dataRate;
         }
         private bool calculating = false;
 
@@ -172,12 +184,22 @@ namespace RealAntennas
                 PrecomputeLateWatch.Reset();
                 PrecomputeLateWatch.Start();
                 calculating = false;
+                // The old tree describes links that UpdateNetwork is about to replace.
+                homeTree.Clear();
                 Profiler.BeginSample("RealAntennas CompleteRebuild.UpdateNetwork");
                 UpdateNetwork();
                 Profiler.EndSample();
                 PrecomputeLateWatch.Stop();
                 LastUpdateUT = Planetarium.GetUniversalTime();
+                Profiler.BeginSample("RealAntennas CompleteRebuild.InjectLinks");
+                InjectLinks.Fire(this);
+                Profiler.EndSample();
+                // Wormhole Signal Bridge adds its links in NetworkUpdateComplete, so the home tree is built after it.
+                // Once it uses InjectLinks, NetworkUpdateComplete can move after the tree build.
                 NetworkUpdateComplete.Fire();
+                Profiler.BeginSample("RealAntennas CompleteRebuild.BuildHomeTree");
+                BuildHomeTree();
+                Profiler.EndSample();
                 PostUpdateNodes();
                 if (OnNetworkPostUpdate is Action)
                     OnNetworkPostUpdate();
@@ -311,10 +333,37 @@ namespace RealAntennas
         private static readonly Func<CommNode, CommNode, bool> isHomeFunc = IsHome;
         private static readonly Func<CommNode, CommNode, bool> isControlSourceFunc = IsControlSource;
 
-        // Stock FindHome passes IsHome as a method group, which creates a new delegate every call.
-        // We override it to pass cached static delegates instead.
-        public override bool FindHome(CommNode from, CommPath path = null) =>
-            FindClosestWhere(from, path, isHomeFunc) != null;
+        // Shortest route home for every node, built once per rebuild after all links are made.
+        private readonly Network.HomeTree homeTree = new Network.HomeTree();
+
+        // FindHome answers from the home tree. It falls back to a live search for a node added after
+        // the last rebuild, or while a rebuild is in progress.
+        public override bool FindHome(CommNode from, CommPath path = null)
+        {
+            if (from is RACommNode start && homeTree.TryFindHome(start, path, out bool found))
+                return found;
+            LogHomeTreeMiss(from);
+            return FindClosestWhere(from, path, isHomeFunc) != null;
+        }
+
+        private void BuildHomeTree()
+        {
+            PathfindWatch.Reset();
+            PathfindWatch.Start();
+            homeTree.Build(Nodes, RACommNetScenario.minRelayTL);
+            PathfindWatch.Stop();
+            (RACommNetScenario.Instance as RACommNetScenario).metrics.AddMeasurement("HomeTree", PathfindWatch.Elapsed.TotalMilliseconds);
+        }
+
+        // A few misses are expected, e.g. for a new vessel before the next rebuild.
+        // A steady stream of them means something keeps asking at the wrong time.
+        private void LogHomeTreeMiss(CommNode from)
+        {
+            string reason = !(from is RACommNode) ? "it is not a RACommNode"
+                : homeTree.IsBuilt ? "it was added after the last rebuild"
+                : "no home tree yet, or a rebuild is in progress";
+            Debug.Log($"{ModTag} FindHome used a live search for {from?.displayName}, because {reason}.");
+        }
 
         public override bool FindClosestControlSource(CommNode from, CommPath path = null) =>
             FindClosestWhere(from, path, isControlSourceFunc) != null;

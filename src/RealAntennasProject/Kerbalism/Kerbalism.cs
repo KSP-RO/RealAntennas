@@ -37,23 +37,21 @@ namespace RealAntennas.Kerbalism
                 string target_name = "NotConnected";
                 List<string[]> sList = new List<string[]>();
                 if (!v.loaded) raCNV.powered = powered;
-                if (powered && node.AntennaTowardsHome() is RealAntenna ra)
+                CommNet.CommPath path = powered ? new CommNet.CommPath() : null;
+                // Path hops point away from the vessel, so the forward values of each hop are toward home.
+                // Net is null until the node has been added to the network.
+                if (powered && node.Net is CommNet.CommNetwork net && net.FindHome(node, path)
+                    && path.First is RACommLink firstHop && firstHop.FwdAntennaTx is RealAntenna ra)
                 {
-                    CommNet.CommPath path = new CommNet.CommPath();
-                    (node.Net as RACommNetwork).FindHome(node, path);
                     status = !raCNV.IsConnectedHome ? 2 : path.Count == 1 ? 0 : 1;
-                    rate = (node.Net as RACommNetwork).MaxDataRateToHome(node) / 8e6;    // Convert rate from bps to MBps;
+                    rate = RACommNetwork.MaxDataRate(path) / 8e6;    // Convert rate from bps to MBps;
                     if (transmitting) ec += ra.PowerDrawLinear * packetInterval * 1e-6;    // 1 EC/sec = 1KW.  Draw(mw) * interval(sec) * mW -> kW conversion
-                    if (node[path.First.end] is RACommLink link)
-                    {
-                        strength = link.start.Equals(node) ? link.FwdMetric : link.RevMetric;
-                    }
+                    strength = firstHop.FwdMetric;
                     foreach (CommNet.CommLink clink in path)
                     {
                         sList.Add(new string[1] { clink.end.displayName });
                     }
-                    //sList.Add(new string[1] { path.First.end.name });
-                    target_name = path.First.end.displayName;
+                    target_name = firstHop.end.displayName;
                 }
 
                 fLinked.SetValue(p1, raCNV.IsConnectedHome);    // Link Status

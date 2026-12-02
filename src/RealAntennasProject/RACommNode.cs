@@ -52,10 +52,11 @@ namespace RealAntennas
 
         public virtual RealAntenna AntennaTowardsHome()
         {
-            if (Net is CommNet.CommNetwork && new CommNet.CommPath() is CommNet.CommPath path 
-                && Net.FindHome(this, path) && this[path.First.end] is RACommLink link)
+            // Path hops point away from this node, so the first hop's forward tx antenna is ours.
+            if (Net is CommNet.CommNetwork && new CommNet.CommPath() is CommNet.CommPath path
+                && Net.FindHome(this, path) && path.First is RACommLink firstHop)
             {
-                return link.start.Equals(this) ? link.FwdAntennaTx : link.RevAntennaTx;
+                return firstHop.FwdAntennaTx;
             }
             return null;
         }

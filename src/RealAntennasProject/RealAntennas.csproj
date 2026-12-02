@@ -47,6 +47,7 @@
     <Compile Include="HomeNodeTypes.cs" />
     <Compile Include="MapUI\Settings.cs" />
     <Compile Include="Network\ConnectionDebugger.cs" />
+    <Compile Include="Network\HomeTree.cs" />
     <Compile Include="Network\LinkDetails.cs" />
     <Compile Include="Network\PathHeap.cs" />
     <Compile Include="Targeting\AntennaTargetGUI.cs" />

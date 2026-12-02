@@ -87,6 +87,25 @@ namespace RealAntennas
             }
         }
 
+        // Same as stock, except the search for a remote control source when there is no path home.
+        // That search can cover the whole network, and only a loaded vessel or the vessel focused in the
+        // tracking station needs it.
+        protected override bool CreateControlConnection()
+        {
+            bool wasConnected = IsConnected;
+            bool wasConnectedHome = IsConnectedHome;
+            if (!comm.Net.FindHome(comm, controlPath) && (vessel.loaded || doUnloadedUpdate))
+                comm.Net.FindClosestControlSource(comm, controlPath);
+            IsConnected = controlPath.signal != CommNet.SignalStrength.None;
+            IsConnectedHome = IsConnected && controlPath.Last.hopType == CommNet.HopType.Home;
+            bool connectedChanged = wasConnected != IsConnected;
+            if (connectedChanged)
+                GameEvents.CommNet.OnCommStatusChange.Fire(vessel, IsConnected);
+            if (wasConnectedHome != IsConnectedHome)
+                GameEvents.CommNet.OnCommHomeStatusChange.Fire(vessel, IsConnectedHome);
+            return connectedChanged;
+        }
+
         protected override void Update()
         {
             if (vessel.loaded)

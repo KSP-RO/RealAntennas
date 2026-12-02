@@ -302,63 +302,10 @@ namespace RealAntennas
         }
         */
 
-        private struct PathHeapEntry
-        {
-            public double cost;
-            public RACommNode node;
-        }
-
-        // Binary min-heap on cost. A node is pushed again each time its cost improves.
-        // Stale entries are skipped when popped.
-        private PathHeapEntry[] pathHeap = new PathHeapEntry[64];
-        private int pathHeapCount;
+        private readonly Network.PathHeap<RACommNode> pathHeap = new Network.PathHeap<RACommNode>();
 
         // A node is finalized in the current search when its pathfindVisitId equals this.
         private int pathfindSearchId;
-
-        private void PathHeapPush(RACommNode node, double cost)
-        {
-            if (pathHeapCount == pathHeap.Length)
-                Array.Resize(ref pathHeap, pathHeap.Length * 2);
-            int i = pathHeapCount++;
-            while (i > 0)
-            {
-                int parent = (i - 1) >> 1;
-                if (pathHeap[parent].cost <= cost) break;
-                pathHeap[i] = pathHeap[parent];
-                i = parent;
-            }
-            pathHeap[i].cost = cost;
-            pathHeap[i].node = node;
-        }
-
-        private PathHeapEntry PathHeapPop()
-        {
-            PathHeapEntry top = pathHeap[0];
-            PathHeapEntry last = pathHeap[--pathHeapCount];
-            pathHeap[pathHeapCount].node = null;
-            int count = pathHeapCount;
-            int i = 0;
-            while (true)
-            {
-                int child = 2 * i + 1;
-                if (child >= count) break;
-                if (child + 1 < count && pathHeap[child + 1].cost < pathHeap[child].cost)
-                    child++;
-                if (last.cost <= pathHeap[child].cost) break;
-                pathHeap[i] = pathHeap[child];
-                i = child;
-            }
-            if (count > 0)
-                pathHeap[i] = last;
-            return top;
-        }
-
-        private void PathHeapClear()
-        {
-            Array.Clear(pathHeap, 0, pathHeapCount);
-            pathHeapCount = 0;
-        }
 
         // Cached so that each pathfinding call does not allocate a new delegate.
         private static readonly Func<CommNode, CommNode, bool> isHomeFunc = IsHome;
@@ -387,15 +334,15 @@ namespace RealAntennas
                 racn.bestLink = null;
                 racn.bestLinkNode = null;
             }
-            PathHeapClear();
-            PathHeapPush(start, 0);
+            pathHeap.Clear();
+            pathHeap.Push(start, 0);
             int minRelayTL = RACommNetScenario.minRelayTL;
             bool found = false;
             RACommNode candidate = null;
-            while (!found && pathHeapCount > 0)
+            while (!found && pathHeap.Count > 0)
             {
-                PathHeapEntry entry = PathHeapPop();
-                RACommNode popped = entry.node;
+                Network.PathHeap<RACommNode>.Entry entry = pathHeap.Pop();
+                RACommNode popped = entry.item;
                 if (popped.pathfindVisitId == searchId || entry.cost > popped.bestCost)
                     continue;
                 candidate = popped;
@@ -418,14 +365,14 @@ namespace RealAntennas
                                     node.bestCost = newCost;
                                     node.bestLink = link;
                                     node.bestLinkNode = candidate;
-                                    PathHeapPush(node, newCost);
+                                    pathHeap.Push(node, newCost);
                                 }
                             }
                         }
                     }
                 }
             }
-            PathHeapClear();
+            pathHeap.Clear();
             if (found)
             {
                 CommNode n = candidate;

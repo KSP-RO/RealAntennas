@@ -108,11 +108,13 @@ namespace RealAntennas.Network
             }
         }
 
-        public void BuildAntennas() {
+        public void BuildAntennas()
+        {
             // Just rebuilds the antennas without destroying the node.
             // Useful in case the tech level changes.
 
-            RACommNode t = comm as RACommNode;
+            // Disabled stations have no comm node.
+            if (!(comm is RACommNode t)) return;
             t.ParentBody = body;
             int tsLevel = RACommNetScenario.GroundStationTechLevel;
             // Config node contains a list of antennas to build.

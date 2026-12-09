@@ -302,8 +302,10 @@ namespace RealAntennas
         }
         */
 
-        private readonly HashSet<RACommNode> sptSet = new HashSet<RACommNode>();
-        private readonly List<RACommNode> pathSortList = new List<RACommNode>();
+        private readonly Network.PathHeap<RACommNode> pathHeap = new Network.PathHeap<RACommNode>();
+
+        // A node is finalized in the current search when its pathfindVisitId equals this.
+        private int pathfindSearchId;
 
         // Cached so that each pathfinding call does not allocate a new delegate.
         private static readonly Func<CommNode, CommNode, bool> isHomeFunc = IsHome;
@@ -325,44 +327,52 @@ namespace RealAntennas
             PathfindWatch.Reset();
             PathfindWatch.Start();
             path?.Clear();
-            sptSet.Clear();
-            pathSortList.Clear();
+            int searchId = ++pathfindSearchId;
             foreach (RACommNode racn in Nodes)
             {
                 racn.bestCost = (racn == start) ? 0 : double.PositiveInfinity;
                 racn.bestLink = null;
                 racn.bestLinkNode = null;
             }
-            pathSortList.Add(start);
+            pathHeap.Clear();
+            pathHeap.Push(start, 0);
+            int minRelayTL = RACommNetScenario.minRelayTL;
             bool found = false;
             RACommNode candidate = null;
-            while (!found && pathSortList.Count > 0)
+            while (!found && pathHeap.Count > 0)
             {
-                pathSortList.Sort((x, y) => x.bestCost.CompareTo(y.bestCost));
-                candidate = pathSortList.First();
-                pathSortList.RemoveAt(0);
-                sptSet.Add(candidate);
+                Network.PathHeap<RACommNode>.Entry entry = pathHeap.Pop();
+                RACommNode popped = entry.item;
+                if (popped.pathfindVisitId == searchId || entry.cost > popped.bestCost)
+                    continue;
+                candidate = popped;
+                candidate.pathfindVisitId = searchId;
                 if (!(found = where(start, candidate)))
                 {
+                    double candidateCost = candidate.bestCost;
                     foreach (KeyValuePair<CommNode, CommLink> kvp in candidate)
                     {
-                        if (kvp.Key is RACommNode node && kvp.Value is RACommLink link && !sptSet.Contains(node)
-                            && (link.start == candidate ? link.FwdAntennaRx : link.RevAntennaRx) is RealAntenna rxAntenna
-                            // Skip if the peer is unable to relay and is also not the destination
-                            && (rxAntenna.TechLevelInfo.Level >= RACommNetScenario.minRelayTL || where(start, node)))
+                        if (kvp.Key is RACommNode node && node.pathfindVisitId != searchId && kvp.Value is RACommLink link)
                         {
-                            double cost = link.start == candidate ? link.FwdCost : link.RevCost;
-                            if (node.bestCost > candidate.bestCost + cost)
+                            bool fwd = link.start == candidate;
+                            // Skip if the peer is unable to relay and is also not the destination
+                            if ((fwd ? link.FwdAntennaRx : link.RevAntennaRx) is RealAntenna rxAntenna
+                                && (rxAntenna.TechLevelInfo.Level >= minRelayTL || where(start, node)))
                             {
-                                node.bestCost = candidate.bestCost + cost;
-                                node.bestLink = link;
-                                node.bestLinkNode = candidate;
+                                double newCost = candidateCost + (fwd ? link.FwdCost : link.RevCost);
+                                if (node.bestCost > newCost)
+                                {
+                                    node.bestCost = newCost;
+                                    node.bestLink = link;
+                                    node.bestLinkNode = candidate;
+                                    pathHeap.Push(node, newCost);
+                                }
                             }
-                            pathSortList.AddUnique(node);
                         }
                     }
                 }
             }
+            pathHeap.Clear();
             if (found)
             {
                 CommNode n = candidate;
